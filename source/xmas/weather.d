@@ -9,6 +9,7 @@ module xmas.weather;
 import dagon.core.ownership : Owner;
 import dlib.core.memory : New;
 import dagon.graphics.gbuffer : GeometryPassBackend;
+import dagon.graphics.materials.widget : WidgetBackend;
 import dagon.graphics.materials.generic : GenericMaterial, GLSLMaterialBackend;
 import dagon.graphics.materials.terrain2 : TerrainBackend2;
 import dagon.graphics.rc : RenderingContext;
@@ -191,7 +192,8 @@ class WinterTerrainBackend : TerrainBackend2 {
 
 // This backend is only substituted while drawing opaque scenery/buildings.
 // Creatures, particles, summoned outlines and UI never receive this coating.
-class WinterObjectBackend : GeometryPassBackend {
+// Snow coating of scenery: the fragment shader edit and the frosted diffuse textures.
+mixin template WinterCoating() {
     private GLint inverseViewLoc, coverageLoc;
     float coverage = 0.70f;
     FrostMaterials frost;
@@ -230,6 +232,16 @@ class WinterObjectBackend : GeometryPassBackend {
         glUniformMatrix4fv(inverseViewLoc, 1, GL_FALSE, rc.invViewMatrix.arrayof.ptr);
         glUniform1f(coverageLoc, coverage);
     }
+}
+
+// buildings
+class WinterObjectBackend : GeometryPassBackend {
+    mixin WinterCoating;
+}
+
+// widgets (drawn instanced); shares the frosted textures of the scenery backend
+class WinterWidgetBackend : WidgetBackend {
+    mixin WinterCoating;
 }
 
 class ChristmasSnowfall : GLSLMaterialBackend {

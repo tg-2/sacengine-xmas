@@ -30,7 +30,7 @@ import xmas.santa_buta : SantaButaRig;
 import xmas.snowfall : WinterSnowfall, snowfallStyles;
 import xmas.sorcha : addSorchaFur, paintSorchaOutfit;
 import xmas.spindrift : ChristmasSpindrift;
-import xmas.weather : ChristmasSnowfall, WinterObjectBackend, WinterTerrainBackend;
+import xmas.weather : ChristmasSnowfall, WinterObjectBackend, WinterTerrainBackend, WinterWidgetBackend;
 
 private alias B=DagonBackend;
 
@@ -46,6 +46,7 @@ final class XmasMod: Mod{
 	private ChristmasSpindrift christmasSpindrift;
 	private WinterTerrainBackend winterTerrain;
 	private WinterObjectBackend winterObjects;
+	private WinterWidgetBackend winterWidgets;
 	private float winterSeconds;
 	private ChristmasDrifts!B christmasDrifts;
 	private ChristmasLights!B christmasLights;
@@ -62,6 +63,7 @@ final class XmasMod: Mod{
 		scene.shadowMap.tsb.displacementTexture=winterTerrain.displacementTexture;
 		scene.shadowMap.tsb.zeroDisplacementTexture=winterTerrain.zeroDisplacementTexture;
 		winterObjects=New!WinterObjectBackend(scene.assetManager);
+		winterWidgets=New!WinterWidgetBackend(scene.assetManager);
 		christmasSnowfall=New!ChristmasSnowfall(scene.assetManager);
 		foreach(i,ref snowfall;winterSnowfalls) snowfall=New!WinterSnowfall(scene.assetManager,snowfallStyles[i]);
 		christmasSpindrift=New!ChristmasSpindrift(scene.assetManager);
@@ -84,6 +86,7 @@ final class XmasMod: Mod{
 		// terrain height never changes.
 		auto settled=min(1.0f,winterSeconds/120.0f);
 		winterObjects.coverage=0.70f+0.12f*settled;
+		winterWidgets.coverage=winterObjects.coverage;
 		christmasLights.update(scene.state.current,scene.info,winterSeconds);
 		winterTerrain.setLanterns(christmasLights.snowLanterns());
 	}
@@ -148,10 +151,13 @@ final class XmasMod: Mod{
 	override void materialCreated(SacObject!B sobj,GenericMaterial mat){
 		if(winterObjects && !sobj.isSaxs && !sobj.strc && !winterProtectedModel(sobj.tag) &&
 			(sobj.isBuilding || (scene.options.enableWidgets && (sobj.tag in widgModls))) &&
-			mat.backend is scene.defaultMaterialBackend)
-			winterObjects.frost.prepare(mat);
+			mat.backend is scene.defaultMaterialBackend){
+			if(sobj.isBuilding) winterObjects.frost.prepare(mat);
+			else winterWidgets.frost.prepare(mat);
+		}
 	}
 	override GeometryPassBackend sceneryBackend(){ return winterObjects; }
+	override WidgetBackend widgetBackend(){ return winterWidgets; }
 	override void terrainTexture(SacMap!B map,int tile,bool scarred){
 		if(winterTerrain) winterTerrain.selectGround(map,tile,scarred);
 	}
