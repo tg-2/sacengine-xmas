@@ -213,18 +213,23 @@ struct ChristmasDrifts(B) {
         if(!mesh.canRender) B.finalizeTerrainMesh(mesh);
         else {
             // TerrainMesh.prepareVAO allocates new buffers each time. Reuse ours.
-            void update(GLuint buffer,scope const(void)[] data) {
-                glBindBuffer(GL_ARRAY_BUFFER,buffer);
-                if(resized) glBufferData(GL_ARRAY_BUFFER,data.length,null,GL_DYNAMIC_DRAW);
-                glBufferSubData(GL_ARRAY_BUFFER,0,data.length,data.ptr);
+            // WebGL does not allow binding an element buffer to GL_ARRAY_BUFFER.
+            GLint previousVAO,previousArrayBuffer;
+            glGetIntegerv(GL_VERTEX_ARRAY_BINDING,&previousVAO);
+            glGetIntegerv(GL_ARRAY_BUFFER_BINDING,&previousArrayBuffer);
+            void update(GLuint target,GLuint buffer,scope const(void)[] data) {
+                glBindBuffer(target,buffer);
+                if(resized) glBufferData(target,data.length,null,GL_DYNAMIC_DRAW);
+                glBufferSubData(target,0,data.length,data.ptr);
             }
-            update(mesh.vbo,cast(const(void)[])(resized?mesh.vertices:mesh.vertices[0..numVertices]));
-            update(mesh.nbo,cast(const(void)[])(resized?mesh.normals:mesh.normals[0..numVertices]));
-            update(mesh.tbo,cast(const(void)[])(resized?mesh.texcoords:mesh.texcoords[0..numVertices]));
-            update(mesh.cbo,cast(const(void)[])(resized?mesh.coords:mesh.coords[0..numVertices]));
-            // Buffer storage is independent of its current binding target.
-            update(mesh.eao,cast(const(void)[])(resized?mesh.indices:mesh.indices[0..numFaces]));
-            glBindBuffer(GL_ARRAY_BUFFER,0);
+            update(GL_ARRAY_BUFFER,mesh.vbo,cast(const(void)[])(resized?mesh.vertices:mesh.vertices[0..numVertices]));
+            update(GL_ARRAY_BUFFER,mesh.nbo,cast(const(void)[])(resized?mesh.normals:mesh.normals[0..numVertices]));
+            update(GL_ARRAY_BUFFER,mesh.tbo,cast(const(void)[])(resized?mesh.texcoords:mesh.texcoords[0..numVertices]));
+            update(GL_ARRAY_BUFFER,mesh.cbo,cast(const(void)[])(resized?mesh.coords:mesh.coords[0..numVertices]));
+            glBindVertexArray(mesh.vao);
+            update(GL_ELEMENT_ARRAY_BUFFER,mesh.eao,cast(const(void)[])(resized?mesh.indices:mesh.indices[0..numFaces]));
+            glBindBuffer(GL_ARRAY_BUFFER,previousArrayBuffer);
+            glBindVertexArray(previousVAO);
         }
     }
 
