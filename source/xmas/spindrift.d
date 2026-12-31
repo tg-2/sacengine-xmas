@@ -41,16 +41,16 @@ enum snowDustVertex=q{
     float ground(vec2 p,out float valid) {
         vec2 cell=floor(p*.1),f=fract(p*.1);
         ivec2 i=ivec2(cell);
-        if(any(lessThan(i,ivec2(0))) || any(greaterThanEqual(i,ivec2(255)))) {valid=0;return 0.0;}
+        if(any(lessThan(i,ivec2(0))) || any(greaterThanEqual(i,ivec2(255)))) {valid=0.0;return 0.0;}
         vec2 a=texelFetch(dustTerrain,i,0).rg,b=texelFetch(dustTerrain,i+ivec2(1,0),0).rg;
         vec2 c=texelFetch(dustTerrain,i+ivec2(1,1),0).rg,d=texelFetch(dustTerrain,i+ivec2(0,1),0).rg;
         valid=step(0.0,min(min(a.g,b.g),min(c.g,d.g)));
         vec2 uv=cell/256.0;
         vec4 h=vec4(a.r,b.r,c.r,d.r)+vec4(
-            textureLod(dustDisplacement,uv,0).r,
-            textureLod(dustDisplacement,uv+vec2(1,0)/256.0,0).r,
-            textureLod(dustDisplacement,uv+vec2(1,1)/256.0,0).r,
-            textureLod(dustDisplacement,uv+vec2(0,1)/256.0,0).r);
+            textureLod(dustDisplacement,uv,0.0).r,
+            textureLod(dustDisplacement,uv+vec2(1,0)/256.0,0.0).r,
+            textureLod(dustDisplacement,uv+vec2(1,1)/256.0,0.0).r,
+            textureLod(dustDisplacement,uv+vec2(0,1)/256.0,0.0).r);
         return f.x>=f.y?h.x+(h.y-h.x)*f.x+(h.z-h.y)*f.y:
             h.x+(h.z-h.w)*f.x+(h.w-h.x)*f.y;
     }
@@ -283,9 +283,23 @@ class ChristmasSpindrift : GLSLMaterialBackend {
     ~this() {if(vao)glDeleteVertexArrays(1,&vao);}
     override string vertexShaderSrc() {
         import std.string : replace;
-        return snowDustVertex.replace("uniform mat4 dustView",snowWindShader~"\nuniform mat4 dustView")~"\0";
+        auto src=snowDustVertex.replace("uniform mat4 dustView",snowWindShader~"\nuniform mat4 dustView");
+        version(WebAssembly) {
+            // WebGL2 has no noperspective; emulate it exactly with smooth varyings (driftQ*w and w).
+            src=src.replace("noperspective out vec2 driftQ;","vec2 driftQ;\n    out vec2 driftQW;\n    out float driftW;")
+                .replace("else {int id=gl_VertexID-GRAIN_VERTICES;ribbon(id/6,id%6);}\n    }",
+                    "else {int id=gl_VertexID-GRAIN_VERTICES;ribbon(id/6,id%6);}\n        driftQW=driftQ*gl_Position.w;\n        driftW=gl_Position.w;\n    }");
+        }
+        return src~"\0";
     }
-    override string fragmentShaderSrc() {return snowDustFragment~"\0";}
+    override string fragmentShaderSrc() {
+        version(WebAssembly) {
+            import std.string : replace;
+            return snowDustFragment.replace("noperspective in vec2 driftQ;","in vec2 driftQW;\n    in float driftW;")
+                .replace("if(driftKind<1.5) {","if(driftKind<1.5) {\n            vec2 driftQ=driftQW/driftW;")~"\0";
+        }
+        return snowDustFragment~"\0";
+    }
     override void bind(GenericMaterial material,RenderingContext* rc) {}
     override void unbind(GenericMaterial material,RenderingContext* rc) {}
 

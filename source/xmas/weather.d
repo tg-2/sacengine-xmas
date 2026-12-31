@@ -55,11 +55,11 @@ private enum snowSurface = q{
     float winterMask(vec3 position, vec3 normal) {
         // Wide, uneven patches. Snow settles on tops, leaving walls and cliffs
         // readable. World coordinates keep the pattern still when the view moves.
-        float patch = 0.72*winterNoise(position.xy*0.115)
+        float snowPatch = 0.72*winterNoise(position.xy*0.115)
                     + 0.28*winterNoise(position.xy*0.49 + 19.0);
         float upward = smoothstep(0.32, 0.88, normal.z);
         return upward*smoothstep(1.0-winterCoverage-0.13,
-                                 1.0-winterCoverage+0.13, patch);
+                                 1.0-winterCoverage+0.13, snowPatch);
     }
 
     vec3 winterTint(vec3 position) {
